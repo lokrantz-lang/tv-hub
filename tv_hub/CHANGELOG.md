@@ -1,5 +1,19 @@
 # Ändringar
 
+## 2.18.0
+
+- **3D-modell (ny app):** ladda upp en fristående webbsida (en HTML-fil, högst 5 MB) i webbadminen under Boxar → *3D-modell*.
+  Den visas som en egen ruta: i menyn på boxarna, som en knapp överst på telefonen och i webbappens meny (även på hallplattan).
+  Rutans namn väljs i webbadminen. Filen sparas bara i tillägget och kan bara hämtas med en parad enhet. Förra versionen sparas
+  och kan återställas; *Ta bort* döljer rutan. En ny version syns nästa gång rutan öppnas, utan ny app.
+- **På boxen:** helskärm med skärmen vaken. Långtryck på rutan väljer *TV-läge* (standard), *Full kvalitet (test)* med bildfrekvens,
+  eller *Knapptest* som visar vad handkontrollen skickar. Handkontroller (Bluetooth eller USB) skickas till sidan som en vanlig
+  handkontroll, även där boxens webbmotor inte släpper igenom dem. Fjärrkontrollens pilar, OK och Tillbaka går till sidan; Tillbaka
+  stänger först det som är öppet i modellen och lämnar sedan direkt. Kräver Android System WebView 89 eller senare och internet
+  (sidans grafikbibliotek hämtas därifrån).
+- **I webbappen:** modellen visas i en isolerad ram som inte kommer åt webbappens inloggning. Hallplattan öppnar den i TV-läge,
+  med *Tillbaka*; med modellen öppen går plattan tillbaka till Smart först efter 20 minuter.
+
 ## 2.17.0
 
 - **Hallplattan (webbappen med `?wall=1`):** knappen *Tillbaka till Smart* överst (till Smarts plattläge på samma värd, port 8101),

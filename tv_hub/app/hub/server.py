@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlparse
 
 from concurrent.futures import ThreadPoolExecutor
 
-from . import (VERSION, web, xmltvguide, channelexport, usage, worldcup, family, extguide, ai, alerts, backup, hotfix, sportsets, limits, catalog, control, db, devices, diagnostics, extras, info, myprograms, portals, profiles,
+from . import (VERSION, web, model3d, xmltvguide, channelexport, usage, worldcup, family, extguide, ai, alerts, backup, hotfix, sportsets, limits, catalog, control, db, devices, diagnostics, extras, info, myprograms, portals, profiles,
                sports,
                recordings, reminders, remote, taste, updates)
 from .config import CFG
@@ -1051,6 +1051,8 @@ def home_payload(dev, scope, profile):
         "profiles": profiles.all_profiles(),
         "box": {"default_profile_id": dev["default_profile_id"] or profiles.owner_id(), "revert_hours": dev["revert_hours"],
                 "adult_idle_minutes": dev["adult_idle_minutes"]},
+        # 3D-modellen: rutan visas bara när en modell är uppladdad.
+        "model3d": model3d.public_info(),
     }
 
 
@@ -2110,6 +2112,84 @@ def admin_backup(h):
 @route(ADMIN, "POST", r"/api/backup")
 def admin_backup_import(h):
     return 200, backup.import_all(h.read_json())
+
+
+# ----- 3D-modellen (en HTML-fil som laddas upp i webbadminen) -----
+@route(ADMIN, "GET", r"/api/model3d")
+def admin_model3d(h):
+    return 200, model3d.status()
+
+
+@route(ADMIN, "POST", r"/api/model3d")
+def admin_model3d_upload(h):
+    data = h.read_json(limit=model3d.MAX_SIZE * 4 // 3 + 4096)
+    try:
+        res = model3d.save(data.get("data") or "", data.get("filename"))
+    except model3d.ModelError as exc:
+        raise HttpError(400, str(exc))
+    db.log_event("model3d", {"uploaded": res["current"]["size"]})
+    return 200, res
+
+
+@route(ADMIN, "POST", r"/api/model3d/restore")
+def admin_model3d_restore(h):
+    try:
+        return 200, model3d.restore_previous()
+    except model3d.ModelError as exc:
+        raise HttpError(400, str(exc))
+
+
+@route(ADMIN, "POST", r"/api/model3d/title")
+def admin_model3d_title(h):
+    return 200, model3d.set_title(h.read_json().get("title"))
+
+
+@route(ADMIN, "DELETE", r"/api/model3d")
+def admin_model3d_remove(h):
+    return 200, model3d.remove()
+
+
+@route(DEVICE, "GET", r"/device/model3d/info")
+def dev_model3d_info(h):
+    h.device()
+    return 200, model3d.public_info()
+
+
+@route(DEVICE, "POST", r"/device/model3d/ticket")
+def dev_model3d_ticket(h):
+    """Webbappen: kortlivad länk till sidan. Ramen får ingen nyckel och kan inte läsa webbappens."""
+    h.device()
+    if not model3d.public_info()["available"]:
+        raise HttpError(404, "Ingen modell är uppladdad.")
+    return 200, {"url": f"/web/model3d/{model3d.new_ticket()}/index.html"}
+
+
+@route(DEVICE, "GET", r"/web/model3d/([0-9a-f]{32})/index\.html")
+def web_model3d_page(h, ticket):
+    if not model3d.ticket_ok(ticket):
+        raise HttpError(403, "Länken har gått ut. Öppna modellen igen.")
+    _send_model3d(h)
+
+
+@route(DEVICE, "GET", r"/device/model3d/page")
+def dev_model3d_page(h):
+    """Själva sidan. Kräver enhetens nyckel, så planlösningen inte går att hämta utifrån."""
+    h.device()
+    _send_model3d(h)
+
+
+def _send_model3d(h):
+    body = model3d.html()
+    if body is None:
+        raise HttpError(404, "Ingen modell är uppladdad.")
+    h.send_response(200)
+    h.send_header("Content-Type", "text/html; charset=utf-8")
+    h.send_header("Content-Length", str(len(body)))
+    h.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("Referrer-Policy", "no-referrer")
+    h.end_headers()
+    h.wfile.write(body)
 
 
 @route(ADMIN, "GET", r"/api/hotfix")

@@ -36,6 +36,7 @@
       <a data-page="sport"><i>🏆</i><span>Sport</span></a>
       <a data-page="worldcup"><i>🏇</i><span>Världscupen</span></a>
       <a data-page="recordings"><i>⏺</i><span>Inspelningar</span></a>
+      <a id="nav-m3" class="hidden" href="#"><i>🏡</i><span id="nav-m3-t">3D-modell</span></a>
     </nav>
     <div class="side-foot small muted" id="side-foot"></div>
   </aside>
@@ -57,6 +58,12 @@
     <button id="pl-close" class="btn">✕ Stäng</button>
   </div>
   <div id="pl-msg" class="pl-msg hidden"></div>
+</div>
+
+<div id="m3" class="m3 hidden">
+  <iframe id="m3-frame" title="3D-modell" allow="gamepad; fullscreen; autoplay" sandbox="allow-scripts allow-pointer-lock allow-downloads"></iframe>
+  <button id="m3-close" class="btn m3-close">✕ Stäng</button>
+  <div id="m3-msg" class="pl-msg hidden"></div>
 </div>
 
 <div id="toast" class="toast hidden"></div>

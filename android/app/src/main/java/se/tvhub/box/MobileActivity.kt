@@ -109,6 +109,10 @@ class MobileActivity : Activity(), CardListener {
             if (prefs.adultMode) Toast.makeText(this, "Världscupen finns bara i vanligt läge.", Toast.LENGTH_SHORT).show()
             else WorldCupActivity.start(this)
         }
+        findViewById<View>(R.id.m_house).apply {
+            setOnClickListener { Model3dActivity.start(this@MobileActivity, Model3dActivity.MODE_AUTO) }
+            setOnLongClickListener { Model3dActivity.choose(this@MobileActivity, contentDescription?.toString() ?: "3D-modell"); true }
+        }
         findViewById<View>(R.id.m_night).setOnClickListener {
             if (prefs.adultMode) Toast.makeText(this, "Filmkväll finns bara i vanligt läge.", Toast.LENGTH_SHORT).show()
             else FilmNightActivity.start(this)
@@ -253,6 +257,11 @@ class MobileActivity : Activity(), CardListener {
                 if (prefs.adultMode && data.optString("mode") != "adult") prefs.adultMode = false
                 shownAdult = data.optString("mode") == "adult"
                 home = data
+                data.optJSONObject("model3d").let { m ->
+                    val v = findViewById<View>(R.id.m_house)
+                    v.visibility = if (m?.optBoolean("available") == true) View.VISIBLE else View.GONE
+                    v.contentDescription = m?.optString("title")?.takeIf { it.isNotBlank() } ?: "3D-modell"
+                }
                 Profiles.onHome(this, data)
                 updateProfileChip()
                 if (!shownAdult) {

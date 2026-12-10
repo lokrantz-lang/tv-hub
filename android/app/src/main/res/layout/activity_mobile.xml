@@ -38,6 +38,20 @@
             android:textSize="12sp" />
 
         <TextView
+            android:id="@+id/m_house"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/m_chip"
+            android:contentDescription="3D-modell"
+            android:drawableStart="@drawable/ic_m_house"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/m_worldcup"
             android:layout_width="wrap_content"
             android:layout_height="36dp"

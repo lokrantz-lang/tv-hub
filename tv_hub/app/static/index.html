@@ -826,6 +826,20 @@ textarea { border: 1px solid var(--line); background: var(--panel-2); color: var
       </div>
     </div>
     <div class="panel" style="margin-top:16px">
+      <div class="hd"><h2>3D-modell</h2><span id="m3-pill" class="small"></span></div>
+      <div class="bd">
+        <p class="small muted" style="margin-top:0">En fristående webbsida (en HTML-fil, högst 5 MB) som visas som en egen ruta på boxarna, på telefonen och i webbappen. Filen sparas bara i tillägget, aldrig på GitHub. Ladda upp en ny version när modellen ändrats; boxarna visar den nästa gång rutan öppnas. Förra versionen sparas och kan återställas.</p>
+        <form id="m3-title-form" class="filters" style="align-items:flex-end">
+          <label>Rutans namn<input id="m3-title" maxlength="30" placeholder="3D-modell"></label>
+          <button class="btn" type="submit">Spara namnet</button>
+        </form>
+        <p id="m3-info" class="small" style="margin:10px 0"></p>
+        <label id="m3-drop" class="btn" style="cursor:pointer;display:block;text-align:center;padding:22px;border:2px dashed #888">Släpp HTML-filen här eller klicka för att välja<input type="file" id="m3-file" accept=".html,.htm,text/html" class="hidden"></label>
+        <div class="row" style="margin-top:10px"><button class="btn" type="button" id="m3-restore">Återställ förra versionen</button>
+          <button class="btn" type="button" id="m3-remove">Ta bort (döljer rutan)</button></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:16px">
       <div class="hd"><h2>Uppdatera med zipfil</h2><span id="hf-pill" class="small"></span></div>
       <div class="bd">
         <p class="small muted" style="margin-top:0">Dra in zipfilen som du fått för en ny version, eller välj den. Koden kontrolleras och provas, och tillägget startar sedan om sig självt (någon minut utan webbadmin). Gäller bara tillägget och webbadminen, <strong>inte appen på boxarna och telefonen</strong>, som fortfarande uppdateras via en ny APK. Installerar du en nyare version av tillägget på vanligt sätt tas zipfilens version bort av sig själv.</p>
@@ -2564,7 +2578,47 @@ $("hf-remove").addEventListener("click", (e) => guarded(async () => {
   const r = await api("hotfix", { method: "DELETE" });
   toast(r.restarting ? "Startar om…" : "Borttagen. Starta om tillägget i Home Assistant."); }, e.target));
 
+// ----- 3D-modellen -----
+function paintModel3d(m) {
+  if (!m) return;
+  $("m3-title").value = m.title || "";
+  const cur = m.current, prev = m.previous;
+  $("m3-pill").textContent = cur ? "Visas på boxarna" : "Ingen modell";
+  $("m3-pill").className = "small pill " + (cur ? "ok" : "");
+  $("m3-info").innerHTML = (cur ? `Aktuell: <b>${esc(cur.filename)}</b>, ${(cur.size / 1024).toFixed(0)} kB, uppladdad ${esc(fmtUnix(cur.uploaded))}.` : "Ingen modell är uppladdad. Rutan visas inte.")
+    + (prev ? `<br><span class="muted">Förra: ${esc(prev.filename)}, ${(prev.size / 1024).toFixed(0)} kB, ${esc(fmtUnix(prev.uploaded))}.</span>` : "");
+  $("m3-restore").disabled = !prev;
+  $("m3-remove").disabled = !cur;
+}
+async function loadModel3d() { paintModel3d(await api("model3d").catch(() => null)); }
+function uploadModel3d(file) {
+  if (!file) return;
+  guarded(async () => {
+    if (!/\.html?$/i.test(file.name)) throw new Error("Välj en HTML-fil.");
+    if (file.size > 5 * 1024 * 1024) throw new Error("Filen är större än 5 MB.");
+    const data = await new Promise((resolve, reject) => {
+      const r = new FileReader(); r.onerror = () => reject(new Error("Filen kunde inte läsas."));
+      r.onload = () => resolve(String(r.result).split(",")[1] || ""); r.readAsDataURL(file); });
+    paintModel3d(await api("model3d", { method: "POST", body: { data, filename: file.name } }));
+    toast("Modellen är uppladdad. Boxarna visar den nästa gång rutan öppnas.");
+  });
+}
+$("m3-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; uploadModel3d(f); });
+{ const d = $("m3-drop");
+  ["dragenter", "dragover"].forEach((ev) => d.addEventListener(ev, (e) => { e.preventDefault(); d.style.borderColor = "#e03"; }));
+  ["dragleave", "drop"].forEach((ev) => d.addEventListener(ev, (e) => { e.preventDefault(); d.style.borderColor = "#888"; }));
+  d.addEventListener("drop", (e) => uploadModel3d(e.dataTransfer.files[0])); }
+$("m3-title-form").addEventListener("submit", (e) => { e.preventDefault(); guarded(async () => {
+  paintModel3d(await api("model3d/title", { method: "POST", body: { title: $("m3-title").value } })); toast("Namnet är sparat."); }); });
+$("m3-restore").addEventListener("click", (e) => guarded(async () => {
+  if (!confirm("Byta tillbaka till förra versionen? Den nuvarande blir i stället den förra.")) return;
+  paintModel3d(await api("model3d/restore", { method: "POST" })); toast("Förra versionen är tillbaka."); }, e.target).then(loadModel3d));
+$("m3-remove").addEventListener("click", (e) => guarded(async () => {
+  if (!confirm("Ta bort modellen? Rutan döljs. Den går att återställa med Återställ förra versionen.")) return;
+  paintModel3d(await api("model3d", { method: "DELETE" })); toast("Modellen är borttagen."); }, e.target).then(loadModel3d));
+
 loaders.devices = async () => {
+  loadModel3d();
   loadHotfix();
   loadRemote();
   loadReminderSettings();
@@ -2821,7 +2875,7 @@ loaders.diagnostics = async () => {
     }).join("") || '<li class="empty">Ingen uppdatering ännu.</li>';
   }
 };
-const EVENT_LABEL = { play: "Startade", stop: "Stoppade", stall: "Bilden stannade", error: "Uppspelningsfel", failover: "Bytte portal", speedtest: "Hastighetstest", paired: "Parad", takeover_requested: "Övertagande", sync: "Listuppdatering", server_test: "Kapacitetstest", play_no_portal: "Ingen portal", quality: "Kvalitet", start: "Spelar", probe: "Källans svar", timeshift: "Efterhandsadress", record: "Inspelning", cast: "Chromecast", hotfix: "Zipfil" };
+const EVENT_LABEL = { play: "Startade", stop: "Stoppade", stall: "Bilden stannade", error: "Uppspelningsfel", failover: "Bytte portal", speedtest: "Hastighetstest", paired: "Parad", takeover_requested: "Övertagande", sync: "Listuppdatering", server_test: "Kapacitetstest", play_no_portal: "Ingen portal", quality: "Kvalitet", start: "Spelar", probe: "Källans svar", timeshift: "Efterhandsadress", record: "Inspelning", cast: "Chromecast", hotfix: "Zipfil", model3d: "3D-modell" };
 function describeEvent(ev) {
   const d = ev.detail || {};
   switch (ev.kind) {

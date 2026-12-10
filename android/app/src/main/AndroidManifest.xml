@@ -91,6 +91,12 @@
             android:exported="false" />
 
         <activity
+            android:name=".Model3dActivity"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize"
+            android:hardwareAccelerated="true"
+            android:exported="false" />
+
+        <activity
             android:name=".GuideActivity"
             android:exported="false" />
 

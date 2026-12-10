@@ -293,6 +293,7 @@ def main():
         version_2120(ta, tb, pa, pb)
         version_2130(ta, tb, pa, pb)
         version_2140(ta, tb, pa, pb)
+        version_2180(ta, tb, pa, pb)
         version_2141()
 
         s, res = call("GET", f"{A}/", raw=True)
@@ -2629,6 +2630,70 @@ def version_2141():
         check("2.14.1: inte heller den inbjudnas inbjudan", s == 429, (s, r))
     s, inv2 = call("GET", f"{A}/api/invite")
     check("2.14.1: inbjudan förbrukas inte av spärrade försök", inv2.get("uses_left") == inv.get("uses_left"), (inv, inv2))
+
+def version_2180(ta, tb, pa, pb):
+    """2.18.0: 3D-modellen (en HTML-fil) laddas upp i webbadminen och visas på boxarna och i webbappen."""
+    import base64
+    import re
+    print("Version 2.18.0: 3D-modellen")
+    s, hm = call("GET", f"{D}/device/home", token=ta)
+    check("2.18: utan modell visas ingen ruta", s == 200 and hm["model3d"] == {"available": False}, hm.get("model3d"))
+    s, info = call("GET", f"{D}/device/model3d/info", token=ta)
+    check("2.18: info utan modell", s == 200 and not info["available"], info)
+    s, _ = call("GET", f"{D}/device/model3d/info")
+    check("2.18: info kräver enhetens nyckel", s == 401, s)
+    b64 = lambda b: base64.b64encode(b).decode()
+    s, r = call("POST", f"{A}/api/model3d", {"data": b64(b"<html><body>inte en riktig sida"), "filename": "x.html"})
+    check("2.18: fil utan <!DOCTYPE html> nekas", s == 400 and "DOCTYPE" in r["error"], (s, r))
+    s, r = call("POST", f"{A}/api/model3d", {"data": b64(b"<!DOCTYPE html>" + b"x" * (5 * 1024 * 1024)), "filename": "x.html"})
+    check("2.18: för stor fil nekas", s in (400, 413), s)
+    page1 = "\ufeff<!DOCTYPE html>\n<html lang=\"sv\"><title>Hus</title><body>Version ett åäö</body></html>".encode("utf-8")
+    s, r = call("POST", f"{A}/api/model3d", {"data": b64(page1), "filename": "hus.html"})
+    check("2.18: modellen laddas upp", s == 200 and r["current"]["filename"] == "hus.html" and r["current"]["size"] == len(page1) and r["previous"] is None, (s, r))
+    s, r = call("POST", f"{A}/api/model3d/title", {"title": "  Vårt   hus "})
+    check("2.18: rutans namn sparas", s == 200 and r["title"] == "Vårt hus", r)
+    s, hm = call("GET", f"{D}/device/home", token=ta)
+    m = hm["model3d"]
+    check("2.18: boxen får ruta, namn och version", m["available"] and m["title"] == "Vårt hus" and m["version"], m)
+    req = urllib.request.Request(f"{D}/device/model3d/page", headers={"Authorization": f"Bearer {ta}"})
+    with urllib.request.urlopen(req, timeout=10) as res:
+        body, ctype, cache = res.read(), res.headers.get("Content-Type"), res.headers.get("Cache-Control")
+    check("2.18: sidan skickas oförändrad som HTML utan cache", body == page1 and ctype.startswith("text/html") and "no-store" in cache, (ctype, cache))
+    s, _ = call("GET", f"{D}/device/model3d/page")
+    check("2.18: sidan kräver enhetens nyckel", s == 401, s)
+    page2 = b"<!DOCTYPE html><html><body>Version tva</body></html>"
+    s, r = call("POST", f"{A}/api/model3d", {"data": b64(page2), "filename": "hus2.html"})
+    check("2.18: ny version, förra sparas", r["current"]["filename"] == "hus2.html" and r["previous"]["filename"] == "hus.html", r)
+    s, hm2 = call("GET", f"{D}/device/home", token=ta)
+    check("2.18: ny version ger nytt versionsnummer", hm2["model3d"]["version"] != m["version"], (hm2["model3d"], m))
+    s, r = call("POST", f"{A}/api/model3d/restore")
+    s, body = call("GET", f"{D}/device/model3d/page", token=ta, raw=True)
+    check("2.18: återställ förra versionen", r["current"]["filename"] == "hus.html" and r["previous"]["filename"] == "hus2.html" and body == page1, r)
+    # Webbappen: kortlivad länk, ramen får ingen nyckel
+    s, code = call("POST", f"{A}/api/devices/pair-code")
+    s, pw = call("POST", f"{D}/device/pair", {"code": code["code"], "name": "Laptop 3D", "model": "Webbläsare", "app_version": "web"})
+    tw = pw["token"]
+    s, t = call("POST", f"{D}/device/model3d/ticket", {}, token=tw)
+    check("2.18: webbappen får en länk", s == 200 and re.match(r"^/web/model3d/[0-9a-f]{32}/index\.html$", t["url"]), (s, t))
+    s, body = call("GET", f"{D}{t['url']}?tv=1", raw=True)
+    check("2.18: länken visar sidan utan nyckel, med parametrar", s == 200 and body == page1, s)
+    s, _ = call("GET", f"{D}/web/model3d/{'0' * 32}/index.html")
+    check("2.18: okänd länk nekas", s == 403, s)
+    s, _ = call("POST", f"{D}/device/model3d/ticket", {})
+    check("2.18: länk kräver inloggning", s == 401, s)
+    s, js = call("GET", f"{D}/web/app.js", raw=True)
+    s2, html = call("GET", f"{D}/web/", raw=True)
+    check("2.18: webbappen har rutan och en isolerad ram", b"openModel3d" in js and b'sandbox="allow-scripts allow-pointer-lock allow-downloads"' in html and b"allow-same-origin" not in html, s)
+    s, r = call("DELETE", f"{A}/api/model3d")
+    s, hm3 = call("GET", f"{D}/device/home", token=ta)
+    s2, _ = call("GET", f"{D}/device/model3d/page", token=ta)
+    check("2.18: ta bort döljer rutan, går att återställa", not hm3["model3d"]["available"] and s2 == 404 and r["previous"]["filename"] == "hus.html", (hm3["model3d"], s2))
+    s, r = call("POST", f"{A}/api/model3d/restore")
+    check("2.18: återställ efter borttagning", s == 200 and r["current"]["filename"] == "hus.html" and r["previous"] is None, r)
+    s, page = call("GET", f"{A}/", raw=True)
+    check("2.18: webbadminen har rutan för 3D-modellen", b'id="m3-file"' in page and b"m3-restore" in page, s)
+    call("DELETE", f"{A}/api/model3d")
+
 
 if __name__ == "__main__":
     main()

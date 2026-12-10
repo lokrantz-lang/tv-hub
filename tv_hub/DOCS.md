@@ -465,3 +465,21 @@ ExpressVPN och liknande tjänster ger inte åtkomst hem och behövs inte.
 knappen *Tillbaka till Smart* (samma värd, port 8101), stora knappar, och går tillbaka till Smart efter 5 minuter utan beröring.
 Allt som spelas frågar först om det ska spelas på en TV-box som är på, eller här på plattan. Använder kiosken en lista med tillåtna
 adresser måste port 8099 läggas till där.
+
+## 3D-modell
+
+En fristående webbsida (en HTML-fil, högst 5 MB) kan visas som en egen ruta. Ladda upp den i webbadminen under Boxar → *3D-modell*
+och ge rutan ett namn. Rutan visas i menyn på boxarna (ovanför Inställningar), som en husknapp överst på telefonen och i webbappens
+meny. Filen ligger bara i tillägget (`/data/model3d`) och kan bara hämtas av parade enheter. Ladda upp en ny version när sidan ändrats;
+den förra sparas och kan återställas. *Ta bort* döljer rutan.
+
+- **Boxen:** OK öppnar i TV-läge (sidan får `?tv=1`). Långtryck på rutan: *Full kvalitet (test)* (`?tv=0&fps=1`) eller
+  *Knapptest*, som visar handkontroller, knappar och spakar som boxen ser dem.
+- **Handkontroll:** Bluetooth- och USB-handkontroller fångas av appen och skickas till sidan som en handkontroll i standardordning
+  (`navigator.getGamepads()`), eftersom webbmotorn på boxen inte alltid släpper igenom dem. Fjärrkontrollens pilar, OK och
+  mediaknappar går till sidan som tangenter.
+- **Tillbaka:** sidan får först stänga det som är öppet (den använder webbläsarhistoriken); finns inget öppet stängs vyn direkt.
+- **Krav:** Android System WebView 89 eller senare (felrutan visar boxens version) och internet om sidan hämtar bibliotek därifrån.
+  Sidan visas med boxens webbcache på, så bibliotek från internet behöver inte hämtas varje gång; själva sidan hämtas alltid färsk.
+- **Webbappen:** sidan öppnas i en isolerad ram via en länk som gäller 15 minuter. Ramen kommer inte åt webbappens inloggning
+  och kan inte spara något i webbläsaren. Hallplattan öppnar den med `?tv=1`.

@@ -70,7 +70,7 @@ Diagnostik
   ok   sammanfattning för Home Assistant
 Version 1.2: metadata, sortering och filter
 ----------------------------------------
-Exception occurred during processing of request from ('127.0.0.1', 56252)
+Exception occurred during processing of request from ('127.0.0.1', 56772)
 Traceback (most recent call last):
   File "/usr/local/lib/python3.13/socketserver.py", line 697, in process_request_thread
     self.finish_request(request, client_address)
@@ -649,7 +649,9 @@ Version 2.9.9: Världscupen
   ok   2.9.9: programguiden kan läsas om härifrån
   ok   2.10.2: kanalknappar finns
   ok   2.9.9: boxen får planering
-  ok   2.9.9: längre än två veckor bort: ingen knapp utan förklaring
+  ok   2.9.9: kommande sändning har Spela in-knapp med marginal
+  ok   2.9.9: Spela in skapar en inspelning
+  ok   2.9.9: inspelningen syns på sändningen
   ok   2.9.9: vuxenläget får ingen världscup
   ok   2.9.9: automatisk inspelning på
   ok   2.9.9: och av
@@ -722,6 +724,28 @@ Version 2.14.0: bilder och guidefil
   ok   2.14: inbjudan fungerar för webbappen
   ok   2.14: inbjuden dator ser bara sin profil
   ok   2.14: inbjuden dator får aldrig vuxenläge
+Version 2.18.0: 3D-modellen
+  ok   2.18: utan modell visas ingen ruta
+  ok   2.18: info utan modell
+  ok   2.18: info kräver enhetens nyckel
+  ok   2.18: fil utan <!DOCTYPE html> nekas
+  ok   2.18: för stor fil nekas
+  ok   2.18: modellen laddas upp
+  ok   2.18: rutans namn sparas
+  ok   2.18: boxen får ruta, namn och version
+  ok   2.18: sidan skickas oförändrad som HTML utan cache
+  ok   2.18: sidan kräver enhetens nyckel
+  ok   2.18: ny version, förra sparas
+  ok   2.18: ny version ger nytt versionsnummer
+  ok   2.18: återställ förra versionen
+  ok   2.18: webbappen får en länk
+  ok   2.18: länken visar sidan utan nyckel, med parametrar
+  ok   2.18: okänd länk nekas
+  ok   2.18: länk kräver inloggning
+  ok   2.18: webbappen har rutan och en isolerad ram
+  ok   2.18: ta bort döljer rutan, går att återställa
+  ok   2.18: återställ efter borttagning
+  ok   2.18: webbadminen har rutan för 3D-modellen
 Version 2.14.1: spärr mot gissning av koder
   ok   2.14.1: gissning spärras efter högst tio fel
   ok   2.14.1: under spärren prövas ingen kod, inte ens en rätt

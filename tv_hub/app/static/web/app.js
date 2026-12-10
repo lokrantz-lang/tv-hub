@@ -14,6 +14,8 @@ const store = {
 const WALL = new URLSearchParams(location.search).get("wall") === "1";
 const SMART_URL = `http://${location.hostname}:8101/?wall=1`;
 const WALL_IDLE_MS = 5 * 60 * 1000;
+const WALL_MODEL_IDLE_MS = 20 * 60 * 1000;
+const M3 = { open: false, info: null };
 let HOME = null;
 let PROFILE = null;
 let PAGE = "home";
@@ -82,7 +84,8 @@ function setupWall() {
   $("lg-name").value = "Hallplatta";
   // Ingen rör skärmen på fem minuter och inget spelas här: tillbaka till Smart.
   let timer;
-  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if (!P.session) location.href = SMART_URL; else arm(); }, WALL_IDLE_MS); };
+  // Med 3D-modellen öppen syns inte tryck inne i modellen här, så då väntar plattan längre.
+  const arm = () => { clearTimeout(timer); timer = setTimeout(() => { if (!P.session) location.href = SMART_URL; else arm(); }, M3.open ? WALL_MODEL_IDLE_MS : WALL_IDLE_MS); };
   ["pointerdown", "keydown", "wheel", "touchstart", "scroll"].forEach((ev) => window.addEventListener(ev, arm, { passive: true, capture: true }));
   arm();
 }
@@ -97,8 +100,42 @@ async function start() {
     if (p.locked && PROFILE) store.profile = PROFILE.id;
     paintProfile(p);
   } catch (e) { fail(e); }
+  loadModel3dInfo();
   route();
 }
+
+// ------------------------------------------------------------------ 3D-modellen
+async function loadModel3dInfo() {
+  try { M3.info = await api("/device/model3d/info"); } catch { M3.info = null; }
+  const ok = !!(M3.info && M3.info.available);
+  $("nav-m3").classList.toggle("hidden", !ok);
+  if (ok) $("nav-m3-t").textContent = M3.info.title || "3D-modell";
+}
+
+/** Öppnas i en ram via en kortlivad länk. Ramen är isolerad och kan inte läsa webbappens nyckel. */
+async function openModel3d() {
+  const box = $("m3"), frame = $("m3-frame"), m = $("m3-msg");
+  M3.open = true;
+  box.classList.remove("hidden"); m.classList.add("hidden");
+  $("m3-close").textContent = WALL ? "◀ Tillbaka" : "✕ Stäng";
+  try {
+    const r = await api("/device/model3d/ticket", { method: "POST", body: {} });
+    // Hallplattan: TV-läget (lägre upplösning, enklare ytor). Datorn: modellen väljer själv.
+    frame.src = r.url + (WALL ? "?tv=1" : "");
+    frame.onload = () => { try { frame.focus(); } catch {} };
+  } catch (e) {
+    m.innerHTML = `${esc(e.message || "Modellen kunde inte öppnas.")}<div class="acts" style="justify-content:center"><button class="btn" id="m3-retry">Försök igen</button><button class="btn" id="m3-c2">Stäng</button></div>`;
+    m.classList.remove("hidden");
+    $("m3-retry").onclick = openModel3d; $("m3-c2").onclick = closeModel3d;
+  }
+}
+function closeModel3d() {
+  M3.open = false;
+  $("m3-frame").src = "about:blank";
+  $("m3").classList.add("hidden");
+}
+$("nav-m3").addEventListener("click", (e) => { e.preventDefault(); openModel3d(); });
+$("m3-close").addEventListener("click", closeModel3d);
 
 function paintProfile(p) {
   const b = $("profile-btn");
@@ -140,7 +177,7 @@ function route() {
   Promise.resolve(PAGES[PAGE](rest.map(decodeURIComponent))).catch(fail);
 }
 window.addEventListener("hashchange", route);
-document.querySelectorAll("#nav a").forEach((a) => a.addEventListener("click", () => { location.hash = a.dataset.page; }));
+document.querySelectorAll("#nav a[data-page]").forEach((a) => a.addEventListener("click", () => { location.hash = a.dataset.page; }));
 $("search-form").addEventListener("submit", (e) => { e.preventDefault(); const q = $("search").value.trim(); if (q) location.hash = "search/" + encodeURIComponent(q); });
 
 async function home() {
@@ -689,7 +726,7 @@ function closePlayer() {
 }
 $("pl-close").onclick = closePlayer;
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") { if (!$("player").classList.contains("hidden")) closePlayer(); else closeModal(); }
+  if (e.key === "Escape") { if (!$("player").classList.contains("hidden")) closePlayer(); else if (M3.open) closeModel3d(); else closeModal(); }
 });
 window.addEventListener("pagehide", () => {
   if (P.session) fetch("/device/stop", { method: "POST", keepalive: true,

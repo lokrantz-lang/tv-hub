@@ -47,7 +47,7 @@ class HomeActivity : Activity(), CardListener {
     private data class Nav(val key: String, val label: String, val icon: Int)
 
     /** Menyval som öppnar en egen skärm i stället för en sida. */
-    private val ACTIVITY_NAVS = setOf("settings", "night", "tvguide", "worldcup")
+    private val ACTIVITY_NAVS = setOf("settings", "night", "tvguide", "worldcup", "house")
 
     private val navs = listOf(
         Nav("home", "Hem", R.drawable.ic_m_home),
@@ -62,6 +62,8 @@ class HomeActivity : Activity(), CardListener {
         Nav("series", "Serier", R.drawable.ic_m_series),
         Nav("recordings", "Inspelningar", R.drawable.ic_m_record),
         Nav("media", "Mina media", R.drawable.ic_m_folder),
+        // 3D-modellen: visas bara när en modell är uppladdad i webbadminen. Namnet kommer därifrån.
+        Nav("house", "3D-modell", R.drawable.ic_m_house),
         Nav("settings", "Inställningar", R.drawable.ic_m_settings),
     )
 
@@ -146,6 +148,7 @@ class HomeActivity : Activity(), CardListener {
         val cached = HomeCache.read(this)
         if (cached != null) {
             home = cached
+            updateModelNav(cached)
             shownAdult = false
             showPage("home")
             homePage?.focusEntry()
@@ -274,7 +277,10 @@ class HomeActivity : Activity(), CardListener {
                     (keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP)) {
                     // Upp/ner i menyn går alltid till nästa menyval. Annars kan Android välja något på
                     // sidan bakom den utfällda menyn (t.ex. sökens tangentbord, som ligger precis där).
-                    val index = navs.indexOf(nav) + if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
+                    // Dolda menyval (3D-modellen utan modell) hoppas över.
+                    val step = if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) 1 else -1
+                    var index = navs.indexOf(nav) + step
+                    while (index in navs.indices && railViews[navs[index].key]?.visibility == View.GONE) index += step
                     if (index < 0) profileView?.requestFocus() else navs.getOrNull(index)?.let { railViews[it.key]?.requestFocus() }
                     true
                 } else if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && nav.key !in ACTIVITY_NAVS) {
@@ -285,9 +291,29 @@ class HomeActivity : Activity(), CardListener {
                     false
                 }
             }
+            if (nav.key == "house") {
+                // Långtryck: välj TV-läge, full kvalitet eller knapptest.
+                item.setOnLongClickListener { Model3dActivity.choose(this, modelTitle); true }
+                item.visibility = if (modelAvailable) View.VISIBLE else View.GONE
+                item.findViewById<TextView>(R.id.title).text = modelTitle
+            }
             tintRail(item, false)
             rail.addView(item)
             railViews[nav.key] = item
+        }
+    }
+
+    // 3D-modellen: namn och om den finns, från hemdatan.
+    private var modelAvailable = false
+    private var modelTitle = "3D-modell"
+
+    private fun updateModelNav(data: JSONObject) {
+        val m = data.optJSONObject("model3d")
+        modelAvailable = m?.optBoolean("available") == true
+        modelTitle = m?.optString("title")?.takeIf { it.isNotBlank() } ?: "3D-modell"
+        railViews["house"]?.let { v ->
+            v.visibility = if (modelAvailable) View.VISIBLE else View.GONE
+            v.findViewById<TextView>(R.id.title).text = modelTitle
         }
     }
 
@@ -360,6 +386,10 @@ class HomeActivity : Activity(), CardListener {
         }
         if (key == "worldcup") {
             WorldCupActivity.start(this)
+            return
+        }
+        if (key == "house") {
+            Model3dActivity.start(this)
             return
         }
         if (key == "tvguide") {
@@ -456,6 +486,7 @@ class HomeActivity : Activity(), CardListener {
                 }
                 val first = home == null
                 home = data
+                updateModelNav(data)
                 status.visibility = View.GONE
                 retryTask?.let { handler.removeCallbacks(it) }
                 if (first || current.isEmpty()) {
