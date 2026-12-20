@@ -70,7 +70,7 @@ Diagnostik
   ok   sammanfattning för Home Assistant
 Version 1.2: metadata, sortering och filter
 ----------------------------------------
-Exception occurred during processing of request from ('127.0.0.1', 56772)
+Exception occurred during processing of request from ('127.0.0.1', 41206)
 Traceback (most recent call last):
   File "/usr/local/lib/python3.13/socketserver.py", line 697, in process_request_thread
     self.finish_request(request, client_address)

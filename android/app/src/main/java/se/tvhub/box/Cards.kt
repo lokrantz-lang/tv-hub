@@ -129,8 +129,10 @@ class CardAdapter(
     }
 
     fun submit(list: List<Card>) {
+        // Samma kort i samma ordning (t.ex. nytt Nu-program): rita om på plats, så att markeringen står kvar.
+        val same = cards.size == list.size && cards.indices.all { cards[it].key == list[it].key }
         cards = list
-        notifyDataSetChanged()
+        if (same) notifyItemRangeChanged(0, list.size) else notifyDataSetChanged()
     }
 
     fun append(more: List<Card>) {

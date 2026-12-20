@@ -86,6 +86,10 @@ class Model3dActivity : Activity(), InputManager.InputDeviceListener {
     private val keyBtn = FloatArray(17)
     private val hatBtn = FloatArray(17)
     private val trigBtn = FloatArray(17)
+    // Fjärrkontrollens extra knappar, skickade som handkontrollens knappar.
+    private val remoteBtn = FloatArray(17)
+    private var remoteZoom = 0f
+    private var remoteUsed = false
     private val axes = FloatArray(4)
     private var connected = false
     private var dirty = false
@@ -174,7 +178,7 @@ class Model3dActivity : Activity(), InputManager.InputDeviceListener {
         MODE_FULL -> "?tv=0&fps=1"
         MODE_TEST -> "?tv=1&fps=1"
         MODE_AUTO -> ""
-        else -> "?tv=1"
+        else -> "?tv=1&fps=0"
     }
 
     private fun load(checkVersion: Boolean) {
@@ -327,8 +331,42 @@ class Model3dActivity : Activity(), InputManager.InputDeviceListener {
         else -> -1
     }
 
+    /**
+     * Fjärrkontrollen: knappar som sidan inte känner till skickas som handkontrollens knappar.
+     * Kanal upp/ner = våning, röd = tak, grön = visning, blå = översikt. Pilar, OK och Play/Paus går till sidan som vanligt.
+     */
+    private fun remoteButton(keyCode: Int): Int = when (keyCode) {
+        KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> 12
+        KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> 13
+        KeyEvent.KEYCODE_PROG_RED -> 3
+        KeyEvent.KEYCODE_PROG_GREEN -> 2
+        KeyEvent.KEYCODE_PROG_BLUE -> 1
+        else -> -1
+    }
+
+    /** Spola bakåt = zooma in, spola framåt = zooma ut, så länge knappen hålls in. */
+    private fun remoteZoomOf(keyCode: Int): Float = when (keyCode) {
+        KeyEvent.KEYCODE_MEDIA_REWIND -> -1f
+        KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> 1f
+        else -> 0f
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val idx = buttonIndex(event.keyCode)
+        val rIdx = remoteButton(event.keyCode)
+        val rZoom = remoteZoomOf(event.keyCode)
+        if ((rIdx >= 0 || rZoom != 0f) && !isPadSource(event.source) && errorBox == null) {
+            val down = event.action == KeyEvent.ACTION_DOWN
+            if (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP) {
+                if (rIdx >= 0) holdButton(remoteBtn, rIdx, down) else remoteZoom = if (down) rZoom else 0f
+                remoteUsed = true
+                if (mode == MODE_TEST && down && event.repeatCount == 0) {
+                    test("fjärr ${KeyEvent.keyCodeToString(event.keyCode)} → ${if (rIdx >= 0) "knapp $rIdx" else "zoom"}")
+                }
+                markDirty()
+            }
+            return true
+        }
         // Knappar från handkontrollen fångas. Fjärrkontrollens pilar och OK går vidare till sidan.
         val fromPad = KeyEvent.isGamepadButton(event.keyCode) || isPadSource(event.source)
         if (idx >= 0 && fromPad && errorBox == null) {
@@ -344,9 +382,27 @@ class Model3dActivity : Activity(), InputManager.InputDeviceListener {
         return super.dispatchKeyEvent(event)
     }
 
+    /**
+     * Ett kort tryck hålls kvar minst 150 ms, så att sidan hinner se det även när den visar få bilder per sekund
+     * (sidan läser handkontrollen en gång per bild).
+     */
+    private val downAt = HashMap<Int, Long>()
+
+    private fun holdButton(arr: FloatArray, idx: Int, down: Boolean) {
+        val key = System.identityHashCode(arr) * 31 + idx
+        if (down) {
+            arr[idx] = 1f
+            downAt[key] = SystemClock.uptimeMillis()
+            return
+        }
+        val wait = 150L - (SystemClock.uptimeMillis() - (downAt[key] ?: 0L))
+        if (wait <= 0L) arr[idx] = 0f
+        else handler.postDelayed({ if (SystemClock.uptimeMillis() - (downAt[key] ?: 0L) >= 150L) { arr[idx] = 0f; markDirty() } }, wait)
+    }
+
     private fun setKey(idx: Int, value: Float, event: KeyEvent) {
         if (!connected) { connected = true }
-        keyBtn[idx] = value
+        holdButton(keyBtn, idx, value > 0f)
         if (mode == MODE_TEST && value > 0f) {
             test("knapp ${KeyEvent.keyCodeToString(event.keyCode)} → $idx · ${event.device?.name ?: "?"}")
         }
@@ -384,7 +440,7 @@ class Model3dActivity : Activity(), InputManager.InputDeviceListener {
         return true
     }
 
-    private fun buttonValue(i: Int): Float = maxOf(keyBtn[i], hatBtn[i], trigBtn[i])
+    private fun buttonValue(i: Int): Float = maxOf(maxOf(keyBtn[i], hatBtn[i]), maxOf(trigBtn[i], remoteBtn[i]))
 
     private fun markDirty() {
         if (!pageReady || dirty) return
@@ -398,10 +454,13 @@ class Model3dActivity : Activity(), InputManager.InputDeviceListener {
         if (isFinishing) return
         lastSent = SystemClock.uptimeMillis()
         val f = { v: Float -> String.format(Locale.US, "%.3f", v) }
-        val ax = axes.joinToString(",") { f(it) }
+        val sent = axes.copyOf()
+        sent[3] = (sent[3] + remoteZoom).coerceIn(-1f, 1f)
+        val ax = sent.joinToString(",") { f(it) }
+        val on = connected || remoteUsed
         val bs = (0 until 17).joinToString(",") { f(buttonValue(it)) }
         web.evaluateJavascript(
-            "if(window.__tvpad){__tvpad.connected=$connected;__tvpad.axes=[$ax];" +
+            "if(window.__tvpad){__tvpad.connected=$on;__tvpad.axes=[$ax];" +
                 "__tvpad.buttons=[$bs].map(v=>({pressed:v>0.5,value:v}));__tvpad.timestamp=performance.now();}", null)
     }
 

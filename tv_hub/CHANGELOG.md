@@ -1,5 +1,20 @@
 # Ändringar
 
+## 2.18.2
+
+- **Live-TV:** markeringen hoppade upp till *Alla kanaler* när man bläddrade nedåt. När programinfon kom ritades hela listan om
+  och tappade raden man stod på. Nu ritas bara raderna som fått ny info om. Samma rättning för korten på startsidan och listan
+  på telefonen.
+- **Sök:** tangentbordet får plats på skärmen igen. Överst *Röst*, *⌫ Radera* och *✕ Rensa*; bokstäver och siffror i sju
+  kolumner med *Mellanslag* sist.
+
+## 2.18.1
+
+- **3D-modellen med fjärrkontrollen:** *Kanal upp/ner* byter våning, *röd* visar taket, *grön* startar visningen, *blå* går till
+  översikten, *spola bakåt/framåt* (håll in) zoomar in och ut. Pilar, OK och Tillbaka går till sidan som förut. Korta tryck på
+  handkontroll och fjärrkontroll hålls kvar en kort stund, så att sidan inte missar dem.
+- Bildfrekvensen visas inte längre i vanligt läge, bara i *Full kvalitet (test)* och *Knapptest*.
+
 ## 2.18.0
 
 - **3D-modell (ny app):** ladda upp en fristående webbsida (en HTML-fil, högst 5 MB) i webbadminen under Boxar → *3D-modell*.

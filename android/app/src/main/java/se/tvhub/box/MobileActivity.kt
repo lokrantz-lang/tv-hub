@@ -1071,7 +1071,8 @@ class MobileActivity : Activity(), CardListener {
             Api.obj("GET", "/device/epg-now?ids=${Api.enc(ids.take(40).joinToString(","))}") { result ->
                 result.onSuccess { data ->
                     for (id in ids) now[id] = data.optJSONObject(id)
-                    notifyDataSetChanged()
+                    val wanted = ids.toHashSet()
+                    items.forEachIndexed { i, item -> if (item.id in wanted) notifyItemChanged(i) }
                 }
             }
         }

@@ -478,6 +478,9 @@ den förra sparas och kan återställas. *Ta bort* döljer rutan.
 - **Handkontroll:** Bluetooth- och USB-handkontroller fångas av appen och skickas till sidan som en handkontroll i standardordning
   (`navigator.getGamepads()`), eftersom webbmotorn på boxen inte alltid släpper igenom dem. Fjärrkontrollens pilar, OK och
   mediaknappar går till sidan som tangenter.
+- **Fjärrkontrollen:** pilar, OK, Play/Paus och Tillbaka går till sidan. Knappar som sidan inte känner till skickas som
+  handkontrollens: *Kanal upp/ner* = styrkorset upp/ner, *röd* = Y, *grön* = X, *blå* = B, *spola bakåt/framåt* = höger spak
+  upp/ner. Sidan får `?tv=1&fps=0` (bildfrekvensen dold); *Knapptest* visar den.
 - **Tillbaka:** sidan får först stänga det som är öppet (den använder webbläsarhistoriken); finns inget öppet stängs vyn direkt.
 - **Krav:** Android System WebView 89 eller senare (felrutan visar boxens version) och internet om sidan hämtar bibliotek därifrån.
   Sidan visas med boxens webbcache på, så bibliotek från internet behöver inte hämtas varje gång; själva sidan hämtas alltid färsk.

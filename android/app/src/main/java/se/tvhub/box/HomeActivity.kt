@@ -1600,7 +1600,10 @@ class HomeActivity : Activity(), CardListener {
             ids.forEach { now[it] = null }
             fetchNow(ids) { data ->
                 for (id in ids) now[id] = data.optJSONObject(id)
-                channelAdapter.notifyDataSetChanged()
+                // Bara raderna som fick programinfo ritas om. Hela listan på nytt tappade markeringen,
+                // så att fokus hoppade upp till "Alla kanaler".
+                val wanted = ids.toHashSet()
+                channelAdapter.items.forEachIndexed { i, item -> if (item.id in wanted) channelAdapter.notifyItemChanged(i) }
             }
         }
 
@@ -1742,7 +1745,7 @@ class HomeActivity : Activity(), CardListener {
         private val resultQuery: TextView = view.findViewById(R.id.result_query)
         private val shelfAdapter = ShelfAdapter(this@HomeActivity).also { it.style = ViewStyle.TITLE }
         private val keyAdapter = RowAdapter(onClick = { row, _ -> press(row.key) }, onKey = { _, p, code -> keyEdge(p, code) })
-        private val keyColumns = 6
+        private val keyColumns = 7
         private val keyManager = GridLayoutManager(this@HomeActivity, keyColumns)
         private var query = ""
         private var task: Runnable? = null
@@ -1750,16 +1753,19 @@ class HomeActivity : Activity(), CardListener {
 
         init {
             val letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ1234567890".map { it.toString() }
-            // Röstsök överst, om boxen har Googles röstinmatning.
-            val voice = if (Voice.available(this@HomeActivity)) listOf(Row("🎤  Sök med rösten", key = "voice")) else emptyList()
-            // Rensa överst (en rad), så att en ny sökning är ett tryck bort.
-            val rows = voice + listOf(Row("✕  Rensa sökningen", key = "clear")) + letters.map { Row(it, key = it) } +
-                listOf(Row("Mellanslag", key = " "), Row("⌫", key = "back"))
-            val offset = voice.size + 1
+            // Översta raden: Röst (om boxen har Googles röstinmatning), Radera och Rensa. Sedan bokstäver och siffror
+            // i sju kolumner, med Mellanslag sist bredvid 7 8 9 0. Allt får plats på skärmen.
+            val voice = Voice.available(this@HomeActivity)
+            val top = (if (voice) listOf(Row("🎤 Röst", key = "voice")) else emptyList()) +
+                listOf(Row("⌫ Radera", key = "back"), Row("✕ Rensa", key = "clear"))
+            val topSpans = if (voice) intArrayOf(2, 3, 2) else intArrayOf(4, 3)
+            val rows = top + letters.map { Row(it, key = it) } + listOf(Row("Mellanslag", key = " "))
+            val offset = top.size
+            val spaceSpan = keyColumns - letters.size % keyColumns
             keyManager.spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
                 override fun getSpanSize(position: Int): Int = when {
-                    position < offset -> keyColumns
-                    position >= offset + letters.size -> keyColumns / 2
+                    position < offset -> topSpans[position]
+                    position >= offset + letters.size -> spaceSpan
                     else -> 1
                 }
             }
